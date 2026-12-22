@@ -76,6 +76,18 @@
       </div>
 
       <div class="header-right">
+        <button id="open-game-btn" class="pill-btn game-btn" type="button" title="Play Draw & Guess Team Game">
+          🎮 <span class="hide-mobile">Game</span>
+        </button>
+
+        <button id="btn-audio-call" class="pill-btn" type="button" title="Join Voice Call">
+          🎙️ <span class="hide-mobile">Call</span>
+        </button>
+
+        <button id="btn-video-call" class="pill-btn" type="button" title="Join Video Call">
+          📹 <span class="hide-mobile">Video</span>
+        </button>
+
         <div class="users-dropdown-wrap">
           <button id="users-pill-btn" class="pill-btn" type="button" title="Active users">
             <span class="status-dot"></span>
@@ -109,6 +121,30 @@
     <main class="workspace">
       <div class="canvas-stage" id="canvas-stage">
         <canvas id="board"></canvas>
+
+        <!-- Game HUD (visible during active Draw & Guess game) -->
+        <div id="game-hud" class="game-hud glass hidden">
+          <div class="hud-scores">
+            <span class="team-badge team-a">Team A: <strong id="score-a">0</strong></span>
+            <span class="team-badge team-b">Team B: <strong id="score-b">0</strong></span>
+          </div>
+          <div class="hud-center">
+            <span id="hud-round" class="hud-round">Round 1/3</span>
+            <span id="hud-word" class="hud-word">_ _ _ _</span>
+            <span id="hud-timer" class="hud-timer">60s</span>
+          </div>
+          <button id="btn-end-game" class="pill-btn danger-pill" type="button">End</button>
+        </div>
+
+        <!-- Floating Video/Audio Call Strip -->
+        <div id="call-strip" class="call-strip glass hidden">
+          <div id="call-videos" class="call-videos"></div>
+          <div class="call-controls">
+            <button id="btn-toggle-mic" class="tool-btn active" type="button" title="Mute/Unmute Mic">🎙️</button>
+            <button id="btn-toggle-cam" class="tool-btn active" type="button" title="Toggle Camera">📹</button>
+            <button id="btn-leave-call" class="tool-btn danger" type="button" title="Leave Call">📞</button>
+          </div>
+        </div>
 
         <!-- Floating Glassmorphism Drawing Toolbar -->
         <div class="toolbar glass" role="toolbar" aria-label="Drawing tools">
@@ -198,6 +234,45 @@
         </form>
       </aside>
     </main>
+  </div>
+
+  <!-- Game Setup Modal -->
+  <div id="game-modal" class="modal-overlay hidden">
+    <div class="modal-card glass">
+      <div class="modal-header">
+        <h2>🎨 Draw &amp; Guess (Teams)</h2>
+        <button id="close-game-modal" class="icon-btn" type="button">&times;</button>
+      </div>
+      <p class="modal-desc">
+        Players in the room are automatically split into <strong>Team A</strong> and <strong>Team B</strong>.
+        One player draws the secret word while others guess in the chat!
+      </p>
+      <div class="modal-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="game-rounds">Rounds</label>
+            <select id="game-rounds">
+              <option value="2">2 Rounds</option>
+              <option value="3" selected>3 Rounds</option>
+              <option value="5">5 Rounds</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="game-time">Turn Time</label>
+            <select id="game-time">
+              <option value="45">45s</option>
+              <option value="60" selected>60s</option>
+              <option value="90">90s</option>
+            </select>
+          </div>
+        </div>
+        <p id="game-player-count" class="modal-info">Players in room: 1 (min 2 required)</p>
+        <p id="game-modal-error" class="error-text hidden"></p>
+      </div>
+      <div class="modal-actions">
+        <button id="btn-start-game" class="btn btn-primary" type="button">Start Team Game</button>
+      </div>
+    </div>
   </div>
 
   <script src="/socket.io/socket.io.js"></script>

@@ -183,6 +183,7 @@ html, body {
   display: flex;
   flex-direction: column;
   height: 100vh;
+  height: 100dvh;
   width: 100vw;
 }
 
@@ -608,8 +609,38 @@ html, body {
 
 /* Mobile Responsiveness */
 @media (max-width: 768px) {
-  .hide-mobile {
+  .top-header {
+    padding: 0 10px;
+    height: 52px;
+  }
+
+  .header-brand {
     display: none;
+  }
+
+  .room-badge {
+    font-size: 0.75rem;
+    padding: 4px 8px;
+  }
+
+  .header-right {
+    gap: 6px;
+  }
+
+  .pill-btn {
+    padding: 6px 10px;
+    font-size: 0.78rem;
+  }
+
+  #copy-invite-text {
+    display: none;
+  }
+
+  #toggle-chat-btn {
+    background: rgba(56, 189, 248, 0.2);
+    border-color: rgba(56, 189, 248, 0.45);
+    color: var(--accent);
+    font-weight: 600;
   }
 
   .chat-panel {
@@ -618,16 +649,225 @@ html, body {
     right: 0;
     bottom: 0;
     width: 100%;
-    max-width: 340px;
+    max-width: 100%;
   }
 
   .toolbar {
-    bottom: 10px;
+    bottom: 12px;
     padding: 6px 10px;
     gap: 6px;
+    max-width: calc(100% - 16px);
+  }
+
+  .tool-btn {
+    width: 38px;
+    height: 38px;
   }
 
   #brush-size {
     width: 56px;
   }
+}
+
+/* Game & Call UI */
+.game-btn {
+  background: rgba(192, 132, 252, 0.16);
+  border-color: rgba(192, 132, 252, 0.35);
+  color: #e9d5ff;
+}
+
+.game-btn:hover {
+  background: rgba(192, 132, 252, 0.28);
+}
+
+.pill-btn.in-call {
+  background: rgba(74, 222, 128, 0.2);
+  border-color: rgba(74, 222, 128, 0.45);
+  color: var(--success);
+}
+
+.danger-pill {
+  background: rgba(251, 113, 133, 0.18);
+  border-color: rgba(251, 113, 133, 0.35);
+  color: var(--danger);
+}
+
+.game-hud {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 14px;
+  border-radius: 14px;
+  z-index: 16;
+  max-width: calc(100% - 20px);
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.hud-scores {
+  display: flex;
+  gap: 8px;
+  font-size: 0.82rem;
+}
+
+.team-badge {
+  padding: 3px 8px;
+  border-radius: 8px;
+  font-weight: 600;
+}
+
+.team-a {
+  background: rgba(56, 189, 248, 0.18);
+  color: #38bdf8;
+}
+
+.team-b {
+  background: rgba(251, 113, 133, 0.18);
+  color: #fb7185;
+}
+
+.hud-center {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.86rem;
+}
+
+.hud-word {
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #facc15;
+  background: rgba(250, 204, 21, 0.12);
+  padding: 3px 10px;
+  border-radius: 8px;
+}
+
+.hud-timer {
+  font-weight: 700;
+  color: var(--success);
+}
+
+/* Call Strip */
+.call-strip {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 14px;
+  z-index: 18;
+  max-width: 240px;
+}
+
+.call-videos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.video-tile {
+  position: relative;
+  width: 106px;
+  height: 80px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #1e293b;
+  border: 1px solid var(--glass-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.video-tile video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.video-label {
+  position: absolute;
+  bottom: 4px;
+  left: 4px;
+  right: 4px;
+  font-size: 0.68rem;
+  background: rgba(0, 0, 0, 0.6);
+  padding: 2px 5px;
+  border-radius: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.call-controls {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+
+/* Modal */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 120;
+}
+
+.modal-card {
+  width: 100%;
+  max-width: 400px;
+  border-radius: 16px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.modal-header h2 {
+  font-size: 1.15rem;
+}
+
+.modal-desc {
+  font-size: 0.86rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.form-group select {
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid var(--glass-border);
+  background: rgba(15, 23, 42, 0.85);
+  color: var(--text-primary);
+  font-size: 0.9rem;
+  outline: none;
+}
+
+.modal-info {
+  font-size: 0.82rem;
+  color: var(--accent);
+  margin-top: 8px;
 }

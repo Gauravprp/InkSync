@@ -45,6 +45,32 @@
   const chatForm = document.getElementById('chat-form');
   const chatInput = document.getElementById('chat-input');
 
+  // DOM Elements - Game & Call
+  const openGameBtn = document.getElementById('open-game-btn');
+  const gameModal = document.getElementById('game-modal');
+  const closeGameModal = document.getElementById('close-game-modal');
+  const gameRoundsSelect = document.getElementById('game-rounds');
+  const gameTimeSelect = document.getElementById('game-time');
+  const gamePlayerCount = document.getElementById('game-player-count');
+  const gameModalError = document.getElementById('game-modal-error');
+  const btnStartGame = document.getElementById('btn-start-game');
+
+  const gameHud = document.getElementById('game-hud');
+  const scoreA = document.getElementById('score-a');
+  const scoreB = document.getElementById('score-b');
+  const hudRound = document.getElementById('hud-round');
+  const hudWord = document.getElementById('hud-word');
+  const hudTimer = document.getElementById('hud-timer');
+  const btnEndGame = document.getElementById('btn-end-game');
+
+  const btnAudioCall = document.getElementById('btn-audio-call');
+  const btnVideoCall = document.getElementById('btn-video-call');
+  const callStrip = document.getElementById('call-strip');
+  const callVideos = document.getElementById('call-videos');
+  const btnToggleMic = document.getElementById('btn-toggle-mic');
+  const btnToggleCam = document.getElementById('btn-toggle-cam');
+  const btnLeaveCall = document.getElementById('btn-leave-call');
+
   // App State
   let currentRoomId = null;
   let currentUserName = '';
@@ -55,6 +81,16 @@
   let currentSize = 4;
   let localStrokes = [];
   let unreadCount = 0;
+
+  // Game & Call State
+  let gameActive = false;
+  let isMyTurnToDraw = true;
+  let localStream = null;
+  let inCall = false;
+  const peers = new Map(); // peerId -> RTCPeerConnection
+  const RTC_CONFIG = {
+    iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
+  };
 
   // Check if opened directly via /room/<roomId>
   const pathMatch = window.location.pathname.match(/^\/room\/([a-zA-Z0-9_-]+)\/?$/);
@@ -225,6 +261,7 @@
   }
 
   function startDrawing(clientX, clientY) {
+    if (gameActive && !isMyTurnToDraw) return;
     isDrawing = true;
     currentStrokeId = `${socket.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const point = getNormalizedPoint(clientX, clientY);
@@ -421,6 +458,9 @@
 
   function updateUsersList(users) {
     activeUsersCount.textContent = users.length;
+    if (gamePlayerCount) {
+      gamePlayerCount.textContent = `Players in room: ${users.length} (min 2 required)`;
+    }
     activeUsersList.innerHTML = '';
     users.forEach((u) => {
       const li = document.createElement('li');
@@ -481,5 +521,239 @@
 
   socket.on('chat-message', (msg) => {
     appendChatMessage(msg);
+  });
+
+  // --- Draw & Guess Team Game ---
+  openGameBtn.addEventListener('click', () => {
+    gameModalError.classList.add('hidden');
+    gameModal.classList.remove('hidden');
+  });
+
+  closeGameModal.addEventListener('click', () => {
+    gameModal.classList.add('hidden');
+  });
+
+  btnStartGame.addEventListener('click', () => {
+    gameModalError.classList.add('hidden');
+    socket.emit('start-game', {
+      maxRounds: Number(gameRoundsSelect.value),
+      turnTime: Number(gameTimeSelect.value),
+    });
+  });
+
+  btnEndGame.addEventListener('click', () => {
+    socket.emit('end-game');
+  });
+
+  socket.on('game-error', ({ message }) => {
+    gameModalError.textContent = message;
+    gameModalError.classList.remove('hidden');
+  });
+
+  socket.on('game-started', ({ teams }) => {
+    gameModal.classList.add('hidden');
+    gameActive = true;
+    gameHud.classList.remove('hidden');
+    const teamANames = teams.A.map((u) => u.name).join(', ');
+    const teamBNames = teams.B.map((u) => u.name).join(', ');
+    appendSystemMessage(`🎮 Game Started! Team A (${teamANames}) vs Team B (${teamBNames})`);
+  });
+
+  socket.on('game-turn', ({ round, maxRounds, currentTeam, drawerId, drawerName, word, wordLength, timeLeft, scores }) => {
+    gameActive = true;
+    isMyTurnToDraw = drawerId === socket.id;
+    scoreA.textContent = scores.A;
+    scoreB.textContent = scores.B;
+    hudRound.textContent = `R${round}/${maxRounds} • Team ${currentTeam}`;
+    hudTimer.textContent = `${timeLeft}s`;
+
+    if (isMyTurnToDraw && word) {
+      hudWord.textContent = `DRAW: ${word.toUpperCase()}`;
+      appendSystemMessage(`✏️ Your turn to draw! Word: "${word}"`);
+    } else {
+      hudWord.textContent = `${'_ '.repeat(wordLength).trim()} (${wordLength})`;
+      appendSystemMessage(`🎨 ${drawerName} (Team ${currentTeam}) is drawing! Type your guess in chat.`);
+    }
+  });
+
+  socket.on('game-tick', ({ timeLeft }) => {
+    hudTimer.textContent = `${timeLeft}s`;
+  });
+
+  socket.on('game-correct-guess', ({ guesser, guesserTeam, word, scores }) => {
+    scoreA.textContent = scores.A;
+    scoreB.textContent = scores.B;
+    hudWord.textContent = word.toUpperCase();
+    appendSystemMessage(`🎉 ${guesser} (Team ${guesserTeam}) guessed "${word}"! (+10 pts)`);
+  });
+
+  socket.on('game-time-up', ({ word }) => {
+    hudWord.textContent = word.toUpperCase();
+    appendSystemMessage(`⏰ Time's up! The word was "${word}".`);
+  });
+
+  socket.on('game-ended', ({ scores, reason }) => {
+    gameActive = false;
+    isMyTurnToDraw = true;
+    gameHud.classList.add('hidden');
+    const winner = scores.A === scores.B ? 'Tie!' : scores.A > scores.B ? 'Team A Wins!' : 'Team B Wins!';
+    appendSystemMessage(`🏁 ${reason} — Final: Team A ${scores.A} : ${scores.B} Team B (${winner})`);
+  });
+
+  // --- WebRTC Audio & Video Calling ---
+  function addVideoTile(id, label, stream, isLocal = false) {
+    let tile = document.getElementById(`video-tile-${id}`);
+    if (!tile) {
+      tile = document.createElement('div');
+      tile.id = `video-tile-${id}`;
+      tile.className = 'video-tile';
+
+      const video = document.createElement('video');
+      video.autoplay = true;
+      video.playsInline = true;
+      if (isLocal) video.muted = true;
+
+      const lbl = document.createElement('span');
+      lbl.className = 'video-label';
+      lbl.textContent = label;
+
+      tile.appendChild(video);
+      tile.appendChild(lbl);
+      callVideos.appendChild(tile);
+    }
+    const videoEl = tile.querySelector('video');
+    if (videoEl.srcObject !== stream) {
+      videoEl.srcObject = stream;
+    }
+  }
+
+  function removeVideoTile(id) {
+    const tile = document.getElementById(`video-tile-${id}`);
+    if (tile) tile.remove();
+  }
+
+  function createPeerConnection(peerId, peerName) {
+    const pc = new RTCPeerConnection(RTC_CONFIG);
+    peers.set(peerId, pc);
+
+    if (localStream) {
+      localStream.getTracks().forEach((track) => pc.addTrack(track, localStream));
+    }
+
+    pc.onicecandidate = (e) => {
+      if (e.candidate) {
+        socket.emit('webrtc-ice-candidate', { to: peerId, candidate: e.candidate });
+      }
+    };
+
+    pc.ontrack = (e) => {
+      if (e.streams && e.streams[0]) {
+        addVideoTile(peerId, peerName, e.streams[0], false);
+      }
+    };
+
+    return pc;
+  }
+
+  async function joinCall(withVideo) {
+    if (inCall) return;
+    try {
+      localStream = await navigator.mediaDevices.getUserMedia({
+        audio: true,
+        video: withVideo,
+      });
+      inCall = true;
+      callStrip.classList.remove('hidden');
+      btnAudioCall.classList.add('in-call');
+      btnVideoCall.classList.add('in-call');
+      btnToggleMic.classList.add('active');
+      btnToggleCam.classList.toggle('active', withVideo);
+
+      addVideoTile('local', `${currentUserName} (You)`, localStream, true);
+      socket.emit('call-join', { video: withVideo });
+    } catch (err) {
+      appendSystemMessage('⚠️ Could not access microphone/camera. Check browser permissions.');
+    }
+  }
+
+  function leaveCall() {
+    if (!inCall) return;
+    inCall = false;
+    socket.emit('call-leave');
+
+    peers.forEach((pc) => pc.close());
+    peers.clear();
+
+    if (localStream) {
+      localStream.getTracks().forEach((t) => t.stop());
+      localStream = null;
+    }
+
+    callVideos.innerHTML = '';
+    callStrip.classList.add('hidden');
+    btnAudioCall.classList.remove('in-call');
+    btnVideoCall.classList.remove('in-call');
+  }
+
+  btnAudioCall.addEventListener('click', () => (inCall ? leaveCall() : joinCall(false)));
+  btnVideoCall.addEventListener('click', () => (inCall ? leaveCall() : joinCall(true)));
+  btnLeaveCall.addEventListener('click', leaveCall);
+
+  btnToggleMic.addEventListener('click', () => {
+    if (!localStream) return;
+    const audioTrack = localStream.getAudioTracks()[0];
+    if (audioTrack) {
+      audioTrack.enabled = !audioTrack.enabled;
+      btnToggleMic.classList.toggle('active', audioTrack.enabled);
+    }
+  });
+
+  btnToggleCam.addEventListener('click', () => {
+    if (!localStream) return;
+    const videoTrack = localStream.getVideoTracks()[0];
+    if (videoTrack) {
+      videoTrack.enabled = !videoTrack.enabled;
+      btnToggleCam.classList.toggle('active', videoTrack.enabled);
+    }
+  });
+
+  socket.on('call-user-joined', async ({ userId, name }) => {
+    if (!inCall) return;
+    const pc = createPeerConnection(userId, name);
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    socket.emit('webrtc-offer', { to: userId, offer });
+  });
+
+  socket.on('webrtc-offer', async ({ from, name, offer }) => {
+    if (!inCall) return;
+    const pc = createPeerConnection(from, name);
+    await pc.setRemoteDescription(new RTCSessionDescription(offer));
+    const answer = await pc.createAnswer();
+    await pc.setLocalDescription(answer);
+    socket.emit('webrtc-answer', { to: from, answer });
+  });
+
+  socket.on('webrtc-answer', async ({ from, answer }) => {
+    const pc = peers.get(from);
+    if (pc) {
+      await pc.setRemoteDescription(new RTCSessionDescription(answer));
+    }
+  });
+
+  socket.on('webrtc-ice-candidate', async ({ from, candidate }) => {
+    const pc = peers.get(from);
+    if (pc && candidate) {
+      await pc.addIceCandidate(new RTCIceCandidate(candidate));
+    }
+  });
+
+  socket.on('call-user-left', ({ userId }) => {
+    const pc = peers.get(userId);
+    if (pc) {
+      pc.close();
+      peers.delete(userId);
+    }
+    removeVideoTile(userId);
   });
 })();
